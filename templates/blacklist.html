@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage Blacklist — NISSI SMART PARKING</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>Manage Blacklist</h1>
+        <div class="sub">Active blacklisted vehicles and pending user requests</div>
+      </div>
+    </div>
+
+    <!-- ── Pending Requests section ───────────────────────────────── -->
+    {% if pending_requests %}
+    <div class="panel" style="margin-bottom: 24px;">
+      <div class="panel-head" style="background: var(--warning-bg); border-color: #fde68a;">
+        <h2 style="color: var(--warning);">⏳ Pending Blacklist Requests ({{ pending_requests|length }})</h2>
+        <span style="font-size:12px;color:var(--warning);">Review and approve or reject user requests below</span>
+      </div>
+      <div class="panel-body">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Plate</th>
+              <th>Driver</th>
+              <th>Reason</th>
+              <th>Submitted By</th>
+              <th>Date</th>
+              <th>Photo</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for req in pending_requests %}
+            <tr id="req-row-{{ req.id }}">
+              <td>{{ loop.index }}</td>
+              <td style="font-weight:700; color:#dc2626;">{{ req.vehicle_number }}</td>
+              <td>{{ req.driver_name or '—' }}</td>
+              <td style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ req.reason }}">{{ req.reason }}</td>
+              <td>{{ req.created_by }}</td>
+              <td style="white-space:nowrap;">
+                <span class="timestamp-display" data-ts="{{ req.created_at | default(0) }}"></span>
+              </td>
+              <td>
+                {% if req.photo_filename %}
+                  <a href="/media/blacklist_photos/{{ req.photo_filename }}" target="_blank" style="color:var(--primary); font-size:12px;">View</a>
+                {% else %}
+                  <span style="color:var(--text-faint); font-size:12px;">None</span>
+                {% endif %}
+              </td>
+              <td>
+                <div style="display:flex; gap:8px;">
+                  <button class="btn-sm" style="background:var(--success);border:none;color:white;padding:4px 8px;" onclick="handleBlacklistRequest('{{ req.id }}', 'accept', event)">Accept</button>
+                  <button class="btn-sm" style="background:var(--danger);border:none;color:white;padding:4px 8px;" onclick="handleBlacklistRequest('{{ req.id }}', 'reject', event)">Reject</button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ── Active Blacklist ──────────────────────────────────────── -->
+    <div class="panel">
+      <div class="panel-head" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+        <h2>
+          {% if f_status == 'removed' %}Removed Entries
+          {% elif f_status == 'all' %}All Entries
+          {% else %}Active Blacklist{% endif %}
+          ({{ entries|length }})
+        </h2>
+        <!-- Server-side so the search covers every stored entry. The old
+             keyup filter only hid rows already on the page, so it could never
+             find a REMOVED entry -- those are not rendered at all by default. -->
+        <form method="get" action="{{ url_for('blacklist') }}"
+              style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="text" name="q" value="{{ f_q }}"
+                 placeholder="Search plate or driver name..." autocomplete="off"
+                 style="padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; width:230px;">
+          <select name="status" style="padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <option value="active"  {% if f_status == 'active'  %}selected{% endif %}>Active only</option>
+            <option value="removed" {% if f_status == 'removed' %}selected{% endif %}>Removed only</option>
+            <option value="all"     {% if f_status == 'all'     %}selected{% endif %}>All</option>
+          </select>
+          <button type="submit" class="btn-primary" style="padding:6px 14px;">Search</button>
+          {% if f_q or f_status != 'active' %}
+          <a href="{{ url_for('blacklist') }}" class="btn-secondary"
+             style="padding:6px 14px; text-decoration:none;">Clear</a>
+          {% endif %}
+        </form>
+      </div>
+      <div class="panel-body">
+        {% if entries %}
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>S.No</th>
+              <th>Vehicle Number</th>
+              <th>Vehicle Type</th>
+              <th>Driver Name</th>
+              <th>Reason</th>
+              <th>Photos</th>
+              <th>Added By</th>
+              <th>Added On</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in entries %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td style="font-weight:700; color:#dc2626;">{{ entry.vehicle_number }}</td>
+              <td>{{ entry.vehicle_type or '—' }}</td>
+              <td>{{ entry.driver_name or 'Unknown' }}</td>
+              <td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"
+                  title="{{ entry.reason or '' }}">
+                {{ entry.reason or '—' }}
+              </td>
+              <td>
+                {% if entry.photo_filenames and entry.photo_filenames|length > 0 %}
+                  {{ entry.photo_filenames|length }} photo(s)
+                {% else %}
+                  <span style="color:var(--text-faint);">None</span>
+                {% endif %}
+              </td>
+              <td>{{ entry.created_by or '—' }}</td>
+              <td style="white-space:nowrap;">
+                <span class="timestamp-display" data-ts="{{ entry.created_at | default(0) }}"></span>
+              </td>
+              <td>
+                <button class="btn-sm btn-remove-camera remove-entry-btn" data-entry-id="{{ entry.id }}">Remove</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">No vehicles in the blacklist yet.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ── User Request Messages Panel (Admin Reply) ───────────────── -->
+    <div class="panel" style="margin-top: 24px;">
+      <div class="panel-head" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+        <h2>📩 User Request Messages & Inquiries</h2>
+        <span style="font-size:12px; color:var(--text-faint);">View messages submitted by users and send responses directly to them</span>
+      </div>
+      <div class="panel-body">
+        {% if user_messages %}
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            {% for m in user_messages %}
+            <div id="msg-card-{{ m.id }}" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+                <div>
+                  <span style="font-weight:700; font-size:14px; color:#0f172a;">{{ m.sender_username }}</span>
+                  <span style="font-size:11px; background:#e2e8f0; color:#475569; padding:2px 6px; border-radius:4px; margin-left:6px;">{{ m.sender_role }}</span>
+                </div>
+                {% if m.status == 'replied' %}
+                  <span style="background:#dcfce7; color:#15803d; font-size:11px; font-weight:600; padding:3px 10px; border-radius:12px;">✓ Replied</span>
+                {% else %}
+                  <span style="background:#fef3c7; color:#b45309; font-size:11px; font-weight:600; padding:3px 10px; border-radius:12px;">⏳ Pending Reply</span>
+                {% endif %}
+              </div>
+              <div style="font-size:13px; color:#334155; white-space:pre-wrap; background:#f8fafc; padding:10px 12px; border-radius:6px; border:1px solid #f1f5f9; margin-bottom:12px;">
+                {{ m.message }}
+              </div>
+
+              {% if m.admin_reply %}
+              <div style="background: #eff6ff; border-left: 3px solid #3b82f6; padding: 10px 12px; border-radius: 4px;">
+                <div style="font-weight:700; font-size:12px; color:#1d4ed8; margin-bottom: 2px;">Your Reply:</div>
+                <div style="font-size:13px; color:#1e3a8a; white-space:pre-wrap;">{{ m.admin_reply }}</div>
+              </div>
+              {% else %}
+              <form class="admin-reply-form" data-msg-id="{{ m.id }}" style="margin-top: 10px;">
+                <div style="display:flex; gap:10px;">
+                  <textarea name="reply" required rows="2" placeholder="Type your reply to {{ m.sender_username }}..." style="flex:1; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;"></textarea>
+                  <button type="submit" class="btn-primary" style="align-self:flex-end; padding:8px 16px;">Send Reply</button>
+                </div>
+              </form>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div style="color:var(--text-faint); font-size:13px; font-style:italic;">No user request messages found.</div>
+        {% endif %}
+      </div>
+    </div>
+  </main>
+</div>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".timestamp-display").forEach(el => {
+        const ts = parseFloat(el.dataset.ts);
+        if (!isNaN(ts) && ts > 0) {
+            el.textContent = new Date(ts * 1000).toLocaleString();
+        }
+    });
+
+    document.querySelectorAll(".remove-entry-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            removeEntry(btn.dataset.entryId, btn);
+        });
+    });
+});
+
+// Defined at page scope. The inline onclick handlers in the pending-requests
+// table call this; it must NOT depend on setupNotifications() in app.js, which
+// bails out early on any page without a notification bell -- this page has none.
+async function handleBlacklistRequest(reqId, action, event) {
+    if (event) event.stopPropagation();
+
+    const label = action === 'accept' ? 'accept' : 'reject';
+    if (!confirm(`Are you sure you want to ${label} this blacklist request?`)) return;
+
+    const row = document.getElementById(`req-row-${reqId}`);
+    const actionCell = row ? row.querySelector('td:last-child') : null;
+    if (actionCell) actionCell.innerHTML = '<span style="color:var(--text-faint);font-size:12px;">Working…</span>';
+
+    try {
+        const res = await fetch(`/api/blacklist/request/${reqId}/${action}`, { method: 'POST' });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+            if (actionCell) {
+                const accepted = action === 'accept';
+                actionCell.innerHTML =
+                    `<span style="font-weight:500; color:${accepted ? 'var(--success)' : '#dc2626'};">` +
+                    `${accepted ? '✓ Accepted' : '✗ Rejected'}</span>`;
+            }
+            if (row) row.style.opacity = '0.5';
+            // Accepting adds a row to the Active Blacklist table below, so
+            // reload to show it. Rejecting changes nothing else on the page.
+            if (action === 'accept') setTimeout(() => window.location.reload(), 800);
+        } else {
+            alert(data.error || 'Action failed.');
+            window.location.reload();
+        }
+    } catch (e) {
+        alert('Network error.');
+        window.location.reload();
+    }
+}
+
+async function removeEntry(entryId, btn) {
+    if (!confirm('Remove this vehicle from the blacklist?')) return;
+    btn.disabled = true;
+    btn.textContent = 'Removing...';
+    try {
+        const res = await fetch(`/api/blacklist/${entryId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+            btn.closest('tr').remove();
+        } else {
+            btn.disabled = false;
+            btn.textContent = 'Remove';
+            alert(data.error || 'Failed to remove.');
+        }
+    } catch (e) {
+        btn.disabled = false;
+        btn.textContent = 'Remove';
+        alert('Network error.');
+    }
+}
+
+function filterBlacklist() {
+    const filter = document.getElementById("blacklist-filter").value.toUpperCase();
+    const table = document.querySelector(".data-table:not(:first-of-type)"); // The active blacklist table
+    if (!table) return;
+    const tr = table.getElementsByTagName("tr");
+    
+    // Start from index 1 to skip table headers
+    for (let i = 1; i < tr.length; i++) {
+        const row = tr[i];
+        const textContent = row.textContent || row.innerText;
+        if (textContent.toUpperCase().indexOf(filter) > -1) {
+            row.style.display = "";
+        } else {
+            row.style.display = "none";
+        }
+    }
+}
+document.querySelectorAll('.admin-reply-form').forEach(form => {
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msgId = form.getAttribute('data-msg-id');
+        const btn = form.querySelector('button[type="submit"]');
+        const replyText = form.querySelector('textarea[name="reply"]').value;
+
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+
+        try {
+            const formData = new FormData();
+            formData.append('reply', replyText);
+
+            const res = await fetch(`/api/blacklist/user-message/${msgId}/reply`, {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+
+            if (res.ok && data.ok) {
+                window.location.reload();
+            } else {
+                alert(data.error || 'Failed to send reply.');
+                btn.disabled = false;
+                btn.textContent = 'Send Reply';
+            }
+        } catch (err) {
+            alert('Network error while sending reply.');
+            btn.disabled = false;
+            btn.textContent = 'Send Reply';
+        }
+    });
+});
+</script>
+
+</body>
+</html>
+

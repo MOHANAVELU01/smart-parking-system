@@ -1,0 +1,14 @@
+[
+  {
+    "id": "cam_camera_4",
+    "name": "PARKING SLOT",
+    "url": "rtsp://Admin:Admin@123@192.168.0.10/cam/realmonitor?channel=49&subtype=0",
+    "enabled": true
+  },
+  {
+    "id": "cam_main_gate",
+    "name": "Main Gate",
+    "url": "rtsp://Admin:Admin@123@192.168.0.10/cam/realmonitor?channel=47&subtype=0",
+    "enabled": true
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "cam_camera_3": {
+    "orientation": "horizontal",
+    "position": 0.7185471312155863
+  },
+  "cam_camera_4": {
+    "orientation": "vertical",
+    "position": 0.34556521208389945
+  },
+  "cam_main_gate": {
+    "orientation": "horizontal",
+    "position": 0.7333827881855498
+  }
+}

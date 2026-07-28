@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ camera.name }} — Parking Management</title>
+<link rel="stylesheet" href="/static/css/app.css">
+<style>
+  .big-video-wrap{position:relative;background:#0b0d10;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);}
+  .big-video{width:100%;display:block;cursor:default;}
+  .big-video-canvas{position:absolute;top:0;left:0;width:100%;height:100%;}
+  .line-popup{
+    position:absolute;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:8px;
+    box-shadow:0 4px 16px rgba(0,0,0,0.18);
+    padding:8px;
+    display:none;
+    z-index:20;
+    font-size:13px;
+  }
+  .line-popup button{
+    display:block;width:100%;text-align:left;
+    background:none;border:none;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:13px;
+  }
+  .line-popup button:hover{background:var(--bg);}
+  .line-popup .hint{padding:4px 10px 6px;color:var(--text-faint);font-size:11px;border-bottom:1px solid var(--border);margin-bottom:4px;}
+  .save-line-bar{
+    display:none;
+    align-items:center;
+    gap:10px;
+    background:var(--warning-bg);
+    border:1px solid #fde68a;
+    color:var(--warning);
+    padding:8px 12px;
+    border-radius:6px;
+    font-size:13px;
+    margin-top:10px;
+  }
+  .save-line-bar button{margin-left:auto;}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>{{ camera.name }}</h1>
+        <div class="sub">Live view, counting line, and parking slots for this camera</div>
+      </div>
+      <div class="links">
+        <a class="btn-sm" href="/slots/{{ camera.id }}">Define parking slots</a>
+        <a class="btn-sm" href="/masks/{{ camera.id }}">Define focus area</a>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-card"><div class="value" id="cam-inside">—</div><div class="label">Vehicles inside</div></div>
+      <div class="stat-card"><div class="value" id="cam-entry">—</div><div class="label">Entries</div></div>
+      <div class="stat-card"><div class="value" id="cam-exit">—</div><div class="label">Exits</div></div>
+      <div class="stat-card"><div class="value" id="cam-latency">—</div><div class="label">Inference time</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Live view</h2>
+        <span style="font-size:12px;color:var(--text-faint);">Click the counting line to edit it</span>
+      </div>
+      <div class="panel-body">
+        <div class="big-video-wrap" id="video-wrap">
+          <!-- WebRTC path: <video> plays the stream, #overlay-canvas draws the
+               detection boxes. #line-canvas stays on top either way -- it is
+               the interactive counting-line editor, not a render target. -->
+          <video class="big-video" id="cam-rtc" autoplay muted playsinline style="display:none;"></video>
+          <canvas class="big-video-canvas" id="overlay-canvas" style="display:none;pointer-events:none;"></canvas>
+          <img class="big-video" id="cam-video" alt="{{ camera.name }} live stream">
+          <canvas class="big-video-canvas" id="line-canvas"></canvas>
+          <button class="fullscreen-btn" data-target="video-wrap" title="Full screen" aria-label="Full screen">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
+
+          <div class="line-popup" id="line-popup">
+            <div class="hint">Set counting line orientation</div>
+            <button data-orientation="horizontal">Horizontal (drag up / down)</button>
+            <button data-orientation="vertical">Vertical (drag left / right)</button>
+          </div>
+        </div>
+
+        <!-- Live Vehicles in View: accessible for both Admin (direct blacklist) and User (request blacklist) -->
+        <div class="panel" style="margin-top:14px;">
+          <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;">
+            <h2 style="font-size:14px;">Vehicles in view</h2>
+            <span style="font-size:11px;color:var(--text-faint);">Plates appear once OCR reads them</span>
+          </div>
+          <div class="panel-body" style="padding:0;">
+            <div id="live-vehicles"><div class="empty-state" style="padding:14px;">Waiting for detections…</div></div>
+          </div>
+        </div>
+
+        <div class="modal-overlay" id="bl-overlay">
+          <div class="modal-card">
+            <div class="modal-head">
+              <h3 id="bl-modal-title">Add to Blacklist</h3>
+              <button class="modal-close" id="bl-close" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+              <div class="form-field">
+                <label for="bl-plate">Number Plate *</label>
+                <input type="text" id="bl-plate" style="text-transform:uppercase;" autocomplete="off">
+                <div style="font-size:11px;color:var(--text-faint);margin-top:4px;" id="bl-plate-hint"></div>
+              </div>
+              <div class="form-field" style="margin-top:12px;">
+                <label for="bl-driver">Driver Name</label>
+                <input type="text" id="bl-driver" placeholder="Unknown if not known" autocomplete="off">
+              </div>
+              <div class="form-field" style="margin-top:12px;">
+                <label for="bl-reason">Reason *</label>
+                <textarea id="bl-reason" rows="3" placeholder="Why is this vehicle being blacklisted?"></textarea>
+              </div>
+              <div class="modal-error" id="bl-error"></div>
+            </div>
+            <div class="modal-foot">
+              <button class="btn-sm" id="bl-cancel">Cancel</button>
+              <button class="btn-success" id="bl-save">Add to Blacklist</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="save-line-bar" id="save-line-bar">
+          <span>Line position changed —</span>
+          <span id="save-line-detail"></span>
+          <button class="btn-sm" id="save-line-btn">Save position</button>
+          <button class="btn-sm" id="cancel-line-btn">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  window.CAM_ID = "{{ camera.id }}";
+  window.ACTIVE_PAGE = "camera";
+  window.USER_ROLE = "{{ user.role if user else 'user' }}";
+</script>
+<script src="/static/js/webrtc_view.js"></script>
+<script src="/static/js/camera_view.js"></script>
+<script src="/static/js/live_blacklist.js"></script>
+</body>
+</html>

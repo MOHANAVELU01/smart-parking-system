@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blacklist Alerts — NISSI SMART PARKING</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>Blacklist Alerts</h1>
+        <div class="sub">Vehicles detected that match active blacklist entries</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      {% if alerts %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Number Plate</th>
+            <th>Vehicle Type</th>
+            <th>Camera</th>
+            <th>Snapshot</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in alerts %}
+          <tr>
+            <td style="white-space:nowrap;">
+              <span class="timestamp-display" data-ts="{{ alert.created_at | default(0) }}"></span>
+            </td>
+            <td><div style="font-weight:700; color:#dc2626; font-size:16px;">{{ alert.vehicle_number }}</div></td>
+            <td>{{ alert.vehicle_type or 'Unknown' }}</td>
+            <td>{{ alert.cam_id }}</td>
+            <td>
+              {% if alert.snapshot_filename %}
+                <a href="#" class="btn-sm view-snap-btn" data-snap="{{ alert.snapshot_filename }}">View</a>
+              {% else %}
+                <span style="color:#9aa1ab; font-size:11px;">N/A</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">No blacklisted vehicles detected recently.</div>
+      {% endif %}
+    </div>
+  </main>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".timestamp-display").forEach(el => {
+        const ts = parseFloat(el.dataset.ts);
+        if (!isNaN(ts) && ts > 0) {
+            el.textContent = new Date(ts * 1000).toLocaleString();
+        }
+    });
+});
+</script>
+<script src="/static/js/snapshot_viewer.js"></script>
+</body>
+</html>

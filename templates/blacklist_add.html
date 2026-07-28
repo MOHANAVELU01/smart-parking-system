@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Add Blacklist — NISSI SMART PARKING</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>Add Blacklist</h1>
+        <div class="sub">Directly add a vehicle to the active blacklist.</div>
+      </div>
+    </div>
+
+    <div class="panel" style="max-width: 620px;">
+      <div class="panel-body">
+        <form id="blacklist-request-form" class="form-grid" style="grid-template-columns: 1fr;" enctype="multipart/form-data">
+
+          <div class="form-field">
+            <label for="plate">Vehicle Number Plate *</label>
+            <input type="text" id="plate" name="plate" required placeholder="e.g. TN01AB1234" autocomplete="off" style="text-transform:uppercase;">
+          </div>
+
+          <div class="form-field">
+            <label for="driver">Driver Name *</label>
+            <input type="text" id="driver" name="driver" required placeholder="Full name of the driver or owner">
+          </div>
+
+          <div class="form-field">
+            <label for="vehicle_type">Vehicle Type</label>
+            <select id="vehicle_type" name="vehicle_type">
+              <option value="Unknown">Unknown</option>
+              <option value="Car">Car</option>
+              <option value="Bike">Bike</option>
+              <option value="Auto Rickshaw">Auto Rickshaw</option>
+              <option value="Van">Van</option>
+              <option value="Truck">Truck</option>
+              <option value="Bus">Bus</option>
+              <option value="Heavy Vehicle">Heavy Vehicle</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="reason">Reason for Blacklisting *</label>
+            <textarea id="reason" name="reason" required rows="3" placeholder="Explain clearly why this vehicle should be blacklisted..."></textarea>
+          </div>
+
+          <div class="form-field">
+            <label for="photo">Vehicle Photo <span style="color:var(--text-faint); font-weight:400;">(optional)</span></label>
+            <input type="file" id="photo" name="photo" accept="image/*">
+            <div style="font-size: 11px; color: var(--text-faint); margin-top: 4px;">
+              Upload a photo of the vehicle (showing number plate if possible). Max 8 MB — JPG, PNG, WEBP.
+            </div>
+          </div>
+
+          <div id="request-error" class="modal-error"></div>
+          <div id="request-success" style="display:none; color: var(--success); font-weight: 500; font-size: 13px; margin-top: 10px; background: var(--success-bg); padding: 10px; border-radius: 6px; border: 1px solid #bbf7d0;">
+            ✅ Vehicle successfully added to the active blacklist!
+          </div>
+
+          <div style="margin-top: 20px;">
+            <button type="submit" class="btn-primary" id="submit-btn" style="width: 100%;">Add to Blacklist</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+document.getElementById('plate').addEventListener('input', function() {
+    this.value = this.value.toUpperCase();
+});
+
+document.getElementById('blacklist-request-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('submit-btn');
+    const errEl = document.getElementById('request-error');
+    const succEl = document.getElementById('request-success');
+
+    btn.disabled = true;
+    btn.textContent = 'Submitting...';
+    errEl.classList.remove('visible');
+    succEl.style.display = 'none';
+
+    const formData = new FormData(e.target);
+
+    try {
+        const res = await fetch('/api/blacklist', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (res.ok) {
+            e.target.reset();
+            succEl.style.display = 'block';
+            // Scroll to the success message
+            succEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+            const data = await res.json();
+            errEl.textContent = data.error || 'Failed to submit request.';
+            errEl.classList.add('visible');
+        }
+    } catch (err) {
+        errEl.textContent = 'Network error. Please check your connection and try again.';
+        errEl.classList.add('visible');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Add to Blacklist';
+    }
+});
+</script>
+
+</body>
+</html>

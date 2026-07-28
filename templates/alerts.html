@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>All Alerts — NISSI SMART PARKING</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>System Alerts</h1>
+        <div class="sub">View and search all system alerts</div>
+      </div>
+    </div>
+
+    <!-- ── Filters ────────────────────────────────────────────────── -->
+    <!-- Plain GET form: the filter state lives in the query string, so a
+         filtered view can be bookmarked, shared with the admin, and survives
+         a refresh. Values are echoed back from the route so the controls keep
+         showing what is actually applied. -->
+    <div class="panel" style="margin-bottom:20px;">
+      <form method="get" action="{{ url_for('view_alerts') }}"
+            style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; padding:16px;">
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <label style="font-size:11px; color:var(--text-faint); font-weight:600;">ALERT TYPE</label>
+          <select name="type" style="min-width:170px;">
+            <option value="">All types</option>
+            <option value="irregular_parking" {% if f_type == 'irregular_parking' %}selected{% endif %}>Irregular Parking</option>
+            <option value="blacklist"         {% if f_type == 'blacklist' %}selected{% endif %}>Blacklist</option>
+            <option value="door_open"         {% if f_type == 'door_open' %}selected{% endif %}>Door Open</option>
+          </select>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <label style="font-size:11px; color:var(--text-faint); font-weight:600;">NUMBER PLATE</label>
+          <input type="text" name="plate" value="{{ f_plate }}" placeholder="e.g. TN13AP"
+                 style="min-width:160px; text-transform:uppercase;" autocomplete="off">
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <label style="font-size:11px; color:var(--text-faint); font-weight:600;">FROM</label>
+          <input type="date" name="from" value="{{ f_from }}">
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <label style="font-size:11px; color:var(--text-faint); font-weight:600;">TO</label>
+          <input type="date" name="to" value="{{ f_to }}">
+        </div>
+        <button type="submit" class="btn-primary">Apply</button>
+        {% if f_type or f_plate or f_from or f_to %}
+        <a href="{{ url_for('view_alerts') }}" class="btn-secondary"
+           style="text-decoration:none;">Clear</a>
+        <span style="font-size:12px; color:var(--text-faint); margin-left:auto;">
+          {{ alerts|length }} matching alert{{ '' if alerts|length == 1 else 's' }}
+        </span>
+        {% endif %}
+      </form>
+    </div>
+
+    <!-- ── Pending Requests section ───────────────────────────────── -->
+    {% if pending_requests %}
+    <div class="panel" style="margin-bottom: 24px;">
+      <div class="panel-head" style="background: var(--warning-bg); border-color: #fde68a;">
+        <h2 style="color: var(--warning);">⏳ Pending Blacklist Requests ({{ pending_requests|length }})</h2>
+        <span style="font-size:12px;color:var(--warning);">Review and approve or reject user requests below</span>
+      </div>
+      <div class="panel-body">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Plate</th>
+              <th>Driver</th>
+              <th>Reason</th>
+              <th>Submitted By</th>
+              <th>Date</th>
+              <th>Photo</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for req in pending_requests %}
+            <tr id="req-row-{{ req.id }}">
+              <td>{{ loop.index }}</td>
+              <td style="font-weight:700; color:#dc2626;">{{ req.vehicle_number }}</td>
+              <td>{{ req.driver_name or '—' }}</td>
+              <td style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ req.reason }}">{{ req.reason }}</td>
+              <td>{{ req.created_by }}</td>
+              <td style="white-space:nowrap;">
+                <span class="timestamp-display" data-ts="{{ req.created_at | default(0) }}"></span>
+              </td>
+              <td>
+                {% if req.photo_filename %}
+                  <a href="/media/blacklist_photos/{{ req.photo_filename }}" target="_blank" style="color:var(--primary); font-size:12px;">View</a>
+                {% else %}
+                  <span style="color:var(--text-faint); font-size:12px;">None</span>
+                {% endif %}
+              </td>
+              <td>
+                <div style="display:flex; gap:8px;">
+                  <button class="btn-sm" style="background:var(--success);border:none;color:white;padding:4px 8px;" onclick="handleBlacklistRequest('{{ req.id }}', 'accept', event)">Accept</button>
+                  <button class="btn-sm" style="background:var(--danger);border:none;color:white;padding:4px 8px;" onclick="handleBlacklistRequest('{{ req.id }}', 'reject', event)">Reject</button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+      <div class="panel-head" style="background:#f9fafb;">
+        <form method="GET" action="{{ url_for('view_alerts') }}" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+          <div class="form-field" style="flex:1; min-width:200px;">
+            <input type="text" name="plate" placeholder="Search by number plate..." value="{{ request.args.get('plate', '') }}">
+          </div>
+          <div class="form-field">
+            <select name="type">
+              <option value="">All Alert Types</option>
+              <option value="door_open" {% if request.args.get('type') == 'door_open' %}selected{% endif %}>Door Open</option>
+              <option value="irregular_parking" {% if request.args.get('type') == 'irregular_parking' %}selected{% endif %}>Irregular Parking</option>
+              <option value="blacklist" {% if request.args.get('type') == 'blacklist' %}selected{% endif %}>Blacklist Match</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-primary" style="margin-top:0; padding:9px 16px;">Search</button>
+          <a href="{{ url_for('view_alerts') }}" class="btn-sm" style="padding:9px 16px;">Reset</a>
+        </form>
+      </div>
+      
+      {% if alerts %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Type</th>
+            <th>Camera</th>
+            <th>Vehicle Info</th>
+            <th>Message</th>
+            <th>Snapshot</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in alerts %}
+          <tr>
+            <td style="white-space:nowrap;">
+              <span class="timestamp-display" data-ts="{{ alert.created_at | default(0) }}"></span>
+            </td>
+            <td><span class="badge {{ 'entry' if alert.severity == 'info' else 'exit' }}">{{ alert.alert_type|replace('_', ' ')|title }}</span></td>
+            <td>{{ alert.cam_id }}</td>
+            <td>
+              {% if alert.vehicle_number %}<div style="font-weight:600;">{{ alert.vehicle_number }}</div>{% endif %}
+              {% if alert.vehicle_type %}<div style="font-size:11px; color:#6b7280;">{{ alert.vehicle_type }}</div>{% endif %}
+            </td>
+            <td>{{ alert.message }}</td>
+            <td>
+              {% if alert.snapshot_filename %}
+                <a href="#" class="btn-sm view-snap-btn" data-snap="{{ alert.snapshot_filename }}">View</a>
+              {% else %}
+                <span style="color:#9aa1ab; font-size:11px;">N/A</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">No alerts found matching your criteria.</div>
+      {% endif %}
+    </div>
+  </main>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".timestamp-display").forEach(el => {
+        const ts = parseFloat(el.dataset.ts);
+        if (!isNaN(ts) && ts > 0) {
+            el.textContent = new Date(ts * 1000).toLocaleString();
+        }
+    });
+});
+
+async function handleBlacklistRequest(reqId, action, event) {
+    if (event) event.stopPropagation();
+
+    const label = action === 'accept' ? 'accept' : 'reject';
+    if (!confirm(`Are you sure you want to ${label} this blacklist request?`)) return;
+
+    const row = document.getElementById(`req-row-${reqId}`);
+    const actionCell = row ? row.querySelector('td:last-child') : null;
+    if (actionCell) actionCell.innerHTML = '<span style="color:var(--text-faint);font-size:12px;">Working…</span>';
+
+    try {
+        const res = await fetch(`/api/blacklist/request/${reqId}/${action}`, { method: 'POST' });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+            if (actionCell) {
+                const accepted = action === 'accept';
+                actionCell.innerHTML =
+                    `<span style="font-weight:500; color:${accepted ? 'var(--success)' : '#dc2626'};">` +
+                    `${accepted ? '✓ Accepted' : '✗ Rejected'}</span>`;
+            }
+            if (row) row.style.opacity = '0.5';
+            setTimeout(() => window.location.reload(), 800);
+        } else {
+            alert(data.error || 'Action failed.');
+            window.location.reload();
+        }
+    } catch (e) {
+        alert('Network error.');
+        window.location.reload();
+    }
+}
+</script>
+<script src="/static/js/snapshot_viewer.js"></script>
+</body>
+</html>

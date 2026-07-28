@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy Settings — NISSI SMART PARKING</title>
+<link rel="stylesheet" href="/static/css/app.css">
+<style>
+  .privacy-card {
+    background: var(--panel, #ffffff);
+    border-radius: 12px;
+    border: 1px solid var(--border-color, #e2e8f0);
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+  }
+  .privacy-card h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--text-color, #1e293b);
+  }
+  .privacy-card p {
+    font-size: 13px;
+    color: var(--text-faint, #64748b);
+    margin-bottom: 20px;
+  }
+  .email-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 768px) {
+    .email-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>🔒 Privacy & Password Recovery Settings</h1>
+        <div class="sub">Configure fixed recovery email addresses for User and Admin password resets</div>
+      </div>
+    </div>
+
+    <div class="privacy-card" style="max-width: 780px;">
+      <h2>Password Recovery Email Addresses</h2>
+      <p>Configure the fixed recovery email address for each account. When a user requests a password reset code (OTP), the code will ONLY be sent to these addresses.</p>
+
+      <form id="privacy-form">
+        <div class="email-grid">
+          <div class="form-field">
+            <label for="admin_email" style="font-weight:600;">Admin Recovery Email *</label>
+            <input type="email" id="admin_email" name="admin_email" required
+                   value="{{ admin_email or 'mv8100866@gmail.com' }}"
+                   placeholder="e.g. mv8100866@gmail.com"
+                   style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;">
+            <div style="font-size: 11px; color: var(--text-faint); margin-top: 4px;">
+              Used for account recovery for Admin (<code>nissiadmin</code>).
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="user_email" style="font-weight:600;">User Recovery Email *</label>
+            <input type="email" id="user_email" name="user_email" required
+                   value="{{ user_email or 'mohanavelup01@gmail.com' }}"
+                   placeholder="e.g. mohanavelup01@gmail.com"
+                   style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;">
+            <div style="font-size: 11px; color: var(--text-faint); margin-top: 4px;">
+              Used for account recovery for Operator (<code>nissi</code>).
+            </div>
+          </div>
+        </div>
+
+        <div id="privacy-error" class="modal-error" style="margin-top: 16px;"></div>
+        <div id="privacy-success" style="display:none; color: var(--success, #15803d); font-weight: 500; font-size: 13px; margin-top: 16px; background: #dcfce7; padding: 10px 14px; border-radius: 8px; border: 1px solid #bbf7d0;">
+          ✅ Recovery email addresses saved successfully!
+        </div>
+
+        <div style="margin-top: 24px; text-align: right;">
+          <button type="submit" class="btn-primary" id="save-btn" style="padding: 10px 24px;">Save Recovery Emails</button>
+        </div>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+document.getElementById('privacy-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('save-btn');
+    const errEl = document.getElementById('privacy-error');
+    const succEl = document.getElementById('privacy-success');
+
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    errEl.classList.remove('visible');
+    succEl.style.display = 'none';
+
+    const formData = new FormData(e.target);
+
+    try {
+        const res = await fetch('/api/privacy/emails', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+
+        if (res.ok && data.ok) {
+            succEl.textContent = '✅ ' + (data.message || 'Saved successfully!');
+            succEl.style.display = 'block';
+        } else {
+            errEl.textContent = data.error || 'Failed to save recovery emails.';
+            errEl.classList.add('visible');
+        }
+    } catch (err) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.classList.add('visible');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Save Recovery Emails';
+    }
+});
+</script>
+
+</body>
+</html>

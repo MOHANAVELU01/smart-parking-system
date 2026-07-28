@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Define Focus Area — {{ camera.name }}</title>
+<link rel="stylesheet" href="/static/css/app.css">
+<style>
+  .canvas-wrap{position:relative;background:#0b0d10;border-radius:8px;overflow:hidden;border:1px solid var(--border);}
+  #frameImg{width:100%;display:block;}
+  #drawCanvas{position:absolute;top:0;left:0;width:100%;height:100%;cursor:crosshair;}
+  .instructions{color:var(--text-muted);font-size:13px;margin:0 0 14px;line-height:1.6;}
+  .slot-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+  .slot-chip{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 11px;font-size:12px;}
+  .editor-actions{display:flex;gap:8px;flex-wrap:wrap;}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>Define Focus Area — {{ camera.name }}</h1>
+        <div class="sub">Draw a polygon around the area you want to monitor. Everything OUTSIDE this area will be ignored.</div>
+      </div>
+      <a class="btn-sm" href="/camera/{{ camera.id }}">← Back to camera</a>
+    </div>
+
+    <div class="panel">
+      <div class="panel-body">
+        <p class="instructions">
+          Click 3 or more points around your Focus Area, then click <b>Save focus area</b>. 
+          Everything outside this drawn shape will be blacked out for the AI. Click <b>Refresh snapshot</b> if the view has changed.
+        </p>
+
+        <div class="editor-actions" style="margin-bottom:14px;">
+          <button class="btn-sm" id="refreshBtn">Refresh snapshot</button>
+          <button class="btn-sm" id="undoPointBtn">Undo last point</button>
+          <button class="btn-sm" id="saveSlotBtn" style="border-color:var(--primary);color:var(--primary);">Save focus area</button>
+          <button class="btn-sm" id="clearAllBtn" style="border-color:var(--danger);color:var(--danger);">Clear focus area</button>
+        </div>
+
+        <div class="canvas-wrap">
+          <img id="frameImg" src="" alt="camera snapshot for focus area definition">
+          <canvas id="drawCanvas"></canvas>
+        </div>
+
+        <div class="slot-list" id="slotList"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const camId = "{{ camera.id }}";
+const img = document.getElementById("frameImg");
+const canvas = document.getElementById("drawCanvas");
+const ctx = canvas.getContext("2d");
+
+let currentPoints = [];
+let savedSlots = [];
+
+function resizeCanvas() {
+  canvas.width = img.clientWidth;
+  canvas.height = img.clientHeight;
+  redraw();
+}
+
+function redraw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = "#16a34a";
+  ctx.lineWidth = 2;
+  savedSlots.forEach(slot => {
+    if (slot.points.length < 3) return;
+    ctx.beginPath();
+    slot.points.forEach((p, i) => {
+      const x = p[0] * canvas.width;
+      const y = p[1] * canvas.height;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.stroke();
+  });
+
+  ctx.strokeStyle = "#2563eb";
+  ctx.fillStyle = "#2563eb";
+  currentPoints.forEach((p) => {
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  if (currentPoints.length > 1) {
+    ctx.beginPath();
+    currentPoints.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+    });
+    ctx.stroke();
+  }
+}
+
+canvas.addEventListener("click", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  currentPoints.push([x, y]);
+  redraw();
+});
+
+document.getElementById("undoPointBtn").onclick = () => {
+  currentPoints.pop();
+  redraw();
+};
+
+document.getElementById("saveSlotBtn").onclick = async () => {
+  if (currentPoints.length < 3) {
+    alert("Click at least 3 points to define a focus polygon.");
+    return;
+  }
+  const normalized = currentPoints.map(p => [p[0] / canvas.width, p[1] / canvas.height]);
+
+  await fetch(`/api/masks/${camId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ points: normalized })
+  });
+
+  currentPoints = [];
+  loadSlots();
+};
+
+document.getElementById("clearAllBtn").onclick = async () => {
+  if (!confirm("Remove the focus area for this camera?")) return;
+  await fetch(`/api/masks/${camId}`, { method: "DELETE" });
+  loadSlots();
+};
+
+document.getElementById("refreshBtn").onclick = () => {
+  img.src = `/api/snapshot/${camId}?t=${Date.now()}`;
+};
+
+async function loadSlots() {
+  const res = await fetch(`/api/masks/${camId}`);
+  if (res.status === 401) { window.location.href = "/login"; return; }
+  savedSlots = await res.json();
+  redraw();
+  renderSlotList();
+}
+
+function renderSlotList() {
+  const listEl = document.getElementById("slotList");
+  if (!savedSlots.length) {
+    listEl.innerHTML = `<span style="color:var(--text-faint);font-size:13px;">No focus area defined yet.</span>`;
+    return;
+  }
+  listEl.innerHTML = savedSlots.map(s => `<div class="slot-chip">${s.id}</div>`).join("");
+}
+
+img.onload = resizeCanvas;
+window.addEventListener("resize", resizeCanvas);
+
+img.src = `/api/snapshot/${camId}`;
+loadSlots();
+</script>
+</body>
+</html>

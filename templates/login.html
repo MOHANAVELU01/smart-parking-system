@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login - NISSI SMART PARKING SYSTEM</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Specific styles for the redesigned login page */
+    body {
+        font-family: 'Inter', sans-serif;
+    }
+    .login-body {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+    }
+    .login-body::before {
+        content: '';
+        position: absolute;
+        width: 200vw;
+        height: 200vh;
+        background: radial-gradient(circle, rgba(56,189,248,0.05) 0%, rgba(0,0,0,0) 60%);
+        top: -50vh;
+        left: -50vw;
+        animation: rotate 60s linear infinite;
+        pointer-events: none;
+    }
+    @keyframes rotate {
+        100% { transform: rotate(360deg); }
+    }
+    .login-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        border-radius: 16px;
+        padding: 48px 40px;
+        width: 100%;
+        max-width: 420px;
+        position: relative;
+        z-index: 10;
+        transition: transform 0.3s ease;
+    }
+    .login-card:hover {
+        transform: translateY(-5px);
+    }
+    .login-header {
+        text-align: center;
+        margin-bottom: 32px;
+    }
+    .login-header .logo-icon {
+        width: 56px;
+        height: 56px;
+        background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 16px;
+        box-shadow: 0 10px 15px -3px rgba(2, 132, 199, 0.3);
+    }
+    .login-header .logo-icon svg {
+        width: 28px;
+        height: 28px;
+        color: white;
+    }
+    .login-header h1 {
+        font-size: 24px;
+        color: #0f172a;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+        margin-bottom: 8px;
+    }
+    .login-header p {
+        font-size: 14px;
+        color: #64748b;
+        margin: 0;
+    }
+    .login-form label {
+        color: #334155;
+        font-weight: 600;
+        font-size: 13px;
+        margin-bottom: 6px;
+        display: block;
+    }
+    .login-form input {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 12px 16px;
+        font-size: 15px;
+        background: #f8fafc;
+        transition: all 0.2s ease;
+    }
+    .login-form input:focus {
+        background: #ffffff;
+        border-color: #38bdf8;
+        box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.1);
+        outline: none;
+    }
+    .btn-primary {
+        background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+        padding: 12px;
+        border-radius: 8px;
+        font-size: 15px;
+        font-weight: 600;
+        margin-top: 24px;
+        box-shadow: 0 4px 6px -1px rgba(2, 132, 199, 0.2);
+        transition: all 0.2s ease;
+    }
+    .btn-primary:hover {
+        background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+        box-shadow: 0 6px 8px -1px rgba(2, 132, 199, 0.3);
+        transform: translateY(-1px);
+    }
+  </style>
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <div class="login-header">
+      <div class="logo-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+        </svg>
+      </div>
+      <h1>USER LOGIN</h1>
+      <p>Sign in to your account</p>
+    </div>
+
+    {% if error %}
+    <div class="login-error">{{ error }}</div>
+    {% endif %}
+
+    <form class="login-form" method="POST" action="{{ url_for('login') }}">
+      <div>
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required autofocus placeholder="Enter your username">
+      </div>
+      
+      <div style="margin-top: 16px;">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required placeholder="Enter your password">
+          <!-- Small, directly under the password box, right-aligned: the
+               conventional spot, so it is found only when looked for. -->
+          <div style="text-align:right; margin-top:6px;">
+            <a href="{{ url_for('forgot_password_page') }}"
+               style="font-size:12px; color:var(--text-faint); text-decoration:none;">
+              Forgot password?
+            </a>
+          </div>
+      </div>
+
+      <button type="submit" class="btn-primary">Sign In</button>
+      
+      <div style="text-align: center; margin-top: 24px;">
+          <a href="{{ url_for('admin_login') }}" style="color: #0284c7; text-decoration: none; font-size: 14px; font-weight: 500;">Go to Admin Login &rarr;</a>
+      </div>
+    </form>
+  </div>
+</body>
+</html>

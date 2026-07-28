@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Request Blacklist — NISSI SMART PARKING</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>Request Blacklist</h1>
+        <div class="sub">Submit a vehicle to be blacklisted. An admin must approve your request before it takes effect.</div>
+      </div>
+    </div>
+
+    <div class="panel" style="max-width: 620px;">
+      <div class="panel-body">
+        <form id="blacklist-request-form" class="form-grid" style="grid-template-columns: 1fr;" enctype="multipart/form-data">
+
+          <div class="form-field">
+            <label for="plate">Vehicle Number Plate *</label>
+            <input type="text" id="plate" name="plate" required placeholder="e.g. TN01AB1234" autocomplete="off" style="text-transform:uppercase;">
+          </div>
+
+          <div class="form-field">
+            <label for="driver">Driver Name *</label>
+            <input type="text" id="driver" name="driver" required placeholder="Full name of the driver or owner">
+          </div>
+
+          <div class="form-field">
+            <label for="reason">Reason for Blacklisting *</label>
+            <textarea id="reason" name="reason" required rows="3" placeholder="Explain clearly why this vehicle should be blacklisted..."></textarea>
+          </div>
+
+          <div class="form-field">
+            <label for="photo">Vehicle Photo <span style="color:var(--text-faint); font-weight:400;">(optional)</span></label>
+            <input type="file" id="photo" name="photo" accept="image/*">
+            <div style="font-size: 11px; color: var(--text-faint); margin-top: 4px;">
+              Upload a photo of the vehicle (showing number plate if possible). Max 8 MB — JPG, PNG, WEBP.
+            </div>
+          </div>
+
+          <div id="request-error" class="modal-error"></div>
+          <div id="request-success" style="display:none; color: var(--success); font-weight: 500; font-size: 13px; margin-top: 10px; background: var(--success-bg); padding: 10px; border-radius: 6px; border: 1px solid #bbf7d0;">
+            ✅ Request submitted successfully! The admin has been notified and will review your request.
+          </div>
+
+          <div style="margin-top: 20px;">
+            <button type="submit" class="btn-primary" id="submit-btn" style="width: 100%;">Submit Blacklist Request</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ── Request Message Box (User -> Admin) ────────────────────────── -->
+    <div class="panel" style="max-width: 620px; margin-top: 24px;">
+      <div class="panel-head" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+        <h2>💬 Ask Admin / Request Message Box</h2>
+        <span style="font-size:12px; color:var(--text-faint);">Send any request, question, or message to the Admin and receive replies here</span>
+      </div>
+      <div class="panel-body">
+        <form id="user-msg-form">
+          <div class="form-field">
+            <label for="msg_content" style="font-weight:600;">Type your message to Admin *</label>
+            <textarea id="msg_content" name="message" required rows="3" placeholder="Write your question or request for the admin here..."></textarea>
+          </div>
+          <div id="msg-error" class="modal-error"></div>
+          <div id="msg-success" style="display:none; color: var(--success); font-weight: 500; font-size: 13px; margin-top: 8px; background: #dcfce7; padding: 8px 12px; border-radius: 6px; border: 1px solid #bbf7d0;">
+            ✅ Message sent to admin!
+          </div>
+          <div style="margin-top: 12px; text-align: right;">
+            <button type="submit" class="btn-primary" id="msg-send-btn">Send Message to Admin</button>
+          </div>
+        </form>
+
+        <!-- Sent messages & Admin replies history -->
+        <h3 style="font-size:14px; font-weight:600; margin-top: 24px; margin-bottom: 12px; color:#334155;">Your Sent Messages & Admin Replies</h3>
+        <div id="messages-list">
+          {% if user_messages %}
+            {% for m in user_messages %}
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+                <span style="font-weight:600; font-size:13px; color:#1e293b;">You wrote:</span>
+                {% if m.status == 'replied' %}
+                  <span style="background:#dcfce7; color:#15803d; font-size:11px; font-weight:600; padding:2px 8px; border-radius:12px;">Replied</span>
+                {% else %}
+                  <span style="background:#fef3c7; color:#b45309; font-size:11px; font-weight:600; padding:2px 8px; border-radius:12px;">Pending Admin Reply</span>
+                {% endif %}
+              </div>
+              <div style="font-size:13px; color:#334155; white-space:pre-wrap; margin-bottom: 8px;">{{ m.message }}</div>
+              {% if m.admin_reply %}
+              <div style="background: #eff6ff; border-left: 3px solid #3b82f6; padding: 10px 12px; border-radius: 4px; margin-top: 10px;">
+                <div style="font-weight:700; font-size:12px; color:#1d4ed8; margin-bottom: 2px;">Admin Reply:</div>
+                <div style="font-size:13px; color:#1e3a8a; white-space:pre-wrap;">{{ m.admin_reply }}</div>
+              </div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          {% else %}
+            <div style="color:var(--text-faint); font-size:13px; font-style:italic;">No messages sent yet.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+document.getElementById('plate').addEventListener('input', function() {
+    this.value = this.value.toUpperCase();
+});
+
+document.getElementById('blacklist-request-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('submit-btn');
+    const errEl = document.getElementById('request-error');
+    const succEl = document.getElementById('request-success');
+
+    btn.disabled = true;
+    btn.textContent = 'Submitting...';
+    errEl.classList.remove('visible');
+    succEl.style.display = 'none';
+
+    const formData = new FormData(e.target);
+
+    try {
+        const res = await fetch('/api/blacklist/request', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (res.ok) {
+            e.target.reset();
+            succEl.style.display = 'block';
+            succEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+            const data = await res.json();
+            errEl.textContent = data.error || 'Failed to submit request.';
+            errEl.classList.add('visible');
+        }
+    } catch (err) {
+        errEl.textContent = 'Network error. Please check your connection and try again.';
+        errEl.classList.add('visible');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Blacklist Request';
+    }
+});
+
+// User message submission script
+document.getElementById('user-msg-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('msg-send-btn');
+    const errEl = document.getElementById('msg-error');
+    const succEl = document.getElementById('msg-success');
+
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    errEl.classList.remove('visible');
+    succEl.style.display = 'none';
+
+    const formData = new FormData(e.target);
+
+    try {
+        const res = await fetch('/api/blacklist/user-message', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+
+        if (res.ok && data.ok) {
+            e.target.reset();
+            succEl.style.display = 'block';
+            setTimeout(() => { window.location.reload(); }, 1000);
+        } else {
+            errEl.textContent = data.error || 'Failed to send message.';
+            errEl.classList.add('visible');
+        }
+    } catch (err) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.classList.add('visible');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send Message to Admin';
+    }
+});
+</script>
+
+</body>
+</html>
+

@@ -1,0 +1,64 @@
+# Tested target: Python 3.12 (recommended).
+# Ultralytics officially supports Python 3.9-3.12 only -- Python 3.13+ is NOT
+# yet supported as of this writing and may fail to install or misbehave.
+# Use Python 3.12 if you have a choice of versions on your machine.
+#
+# IMPORTANT -- read this before running pip install -r requirements.txt:
+#
+# 1. Install torch AND torchvision FIRST, together, as their own command.
+#    Both ultralytics and easyocr depend on torch, and installing it first
+#    means both find the requirement already satisfied and skip reinstalling.
+#
+#    Which build you pick decides whether a GPU can ever be used -- the app
+#    auto-detects hardware at startup (app/config/hardware.py), but CPU-only
+#    torch cannot see a GPU no matter what card the machine has:
+#
+#      CPU-only machine, or smallest install (~2GB):
+#        pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#
+#      NVIDIA GPU machine, or building an .exe that must support both (~5GB;
+#        this build still runs fine on CPU-only machines, it just falls back):
+#        pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+#
+#    Do NOT let pip resolve torch implicitly from this file -- on a CPU-only
+#    box that silently drags in several GB of unused CUDA libraries.
+#
+# 2. easyocr (used for the Blacklist module's automatic number-plate text
+#    extraction) must be installed with --no-deps, as its OWN separate
+#    command, then this file installs its real dependencies explicitly
+#    (listed below). Reason: easyocr's normal dependency list requires
+#    opencv-python-headless, which installs into the same `cv2` namespace as
+#    opencv-python (already used by the rest of this project for camera/video
+#    handling) -- having both installed is a known source of silent,
+#    hard-to-diagnose cv2 version conflicts. opencv-python alone already
+#    provides everything easyocr's cv2 usage needs, so headless is simply
+#    never installed. See the README's run commands for the exact sequence.
+
+flask==3.1.3
+flask-sock==0.7.0
+simple-websocket==1.1.0
+opencv-python==4.13.0.92
+ultralytics==8.4.80
+fastsam
+psycopg2-binary
+numpy>=2.0
+
+# Reads total system RAM so app/config/hardware.py can pick a detection tier
+# matched to the machine. Optional at runtime (a missing psutil just assumes a
+# modest box), but without it a high-spec machine may be under-tiered.
+psutil
+
+# Builds the Windows .exe -- see BUILD.md. Not needed to run from source.
+pyinstaller
+
+# --- easyocr's real dependencies, explicitly listed (opencv-python-headless
+#     intentionally excluded -- see note above; torch/torchvision excluded
+#     here too since they're installed separately as CPU-only builds first) ---
+scipy
+Pillow
+scikit-image
+python-bidi
+PyYAML
+Shapely
+pyclipper
+ninja

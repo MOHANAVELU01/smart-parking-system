@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Parking Management</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header" style="position: relative;">
+      <div>
+        <h1>Dashboard</h1>
+        <div class="sub">Live overview across all cameras</div>
+      </div>
+      
+      {% if user and user.role == 'admin' %}
+      <div class="header-actions">
+        <div class="notification-wrapper" id="bell-icon-wrapper">
+          <button class="bell-icon-btn" aria-label="Notifications">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
+          </button>
+          
+          <div class="notification-dropdown" id="notification-dropdown">
+            <div class="dropdown-header">
+              <h4>Notifications</h4>
+              <button class="mark-all-read" id="mark-all-read">Mark all read</button>
+            </div>
+            <div class="dropdown-body" id="notification-list">
+              <!-- Populated by JS -->
+              <div class="empty-state">No new notifications</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-card"><div class="value" id="stat-inside">—</div><div class="label">Vehicles inside</div></div>
+      <div class="stat-card"><div class="value" id="stat-entry">—</div><div class="label">Total entries</div></div>
+      <div class="stat-card"><div class="value" id="stat-exit">—</div><div class="label">Total exits</div></div>
+      <div class="stat-card"><div class="value" id="stat-free">—</div><div class="label">Free slots</div></div>
+      <div class="stat-card"><div class="value" id="stat-occupied">—</div><div class="label">Occupied slots</div></div>
+    </div>
+
+    <div class="cam-grid" id="cam-grid">
+      {% for cam in cameras %}
+      <section class="cam-card" data-cam-id="{{ cam.id }}">
+        {% if loop.index == 2 and user and user.role == 'admin' %}
+        <button class="add-camera-fab" id="add-camera-btn" title="Add camera" aria-label="Add camera">+</button>
+        {% endif %}
+        <div class="cam-card-head">
+          <span class="name">{{ cam.name }}</span>
+          <span class="conn"><span class="dot" id="dot-{{ cam.id }}"></span><span id="connlabel-{{ cam.id }}">Connecting</span></span>
+        </div>
+        <div class="cam-video-wrap" id="video-wrap-{{ cam.id }}">
+          <!-- WebRTC plays into <video> with boxes on <canvas>; the <img> is
+               the MJPEG fallback. connectCamera() shows whichever applies. -->
+          <video class="cam-video" id="rtc-{{ cam.id }}" autoplay muted playsinline style="display:none;"></video>
+          <canvas class="cam-video-canvas" id="canvas-{{ cam.id }}" style="display:none;"></canvas>
+          <img class="cam-video" id="video-{{ cam.id }}" alt="{{ cam.name }} live stream">
+          <div class="cam-overlay-msg" id="msg-{{ cam.id }}">{{ "Connecting…" if cam.url else "No camera URL set yet" }}</div>
+          <button class="fullscreen-btn" data-target="video-wrap-{{ cam.id }}" title="Full screen" aria-label="Full screen">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
+        </div>
+        <div class="cam-card-foot">
+          <div class="cam-mini-stats" id="mini-{{ cam.id }}">
+            <span>In <b>0</b></span>
+            <span>Out <b>0</b></span>
+            <span>Slots <b>0/0</b></span>
+          </div>
+          <div class="links">
+            <a class="btn-sm" href="/camera/{{ cam.id }}">Open</a>
+            {% if user and user.role == 'admin' %}
+            <button class="btn-sm btn-edit-camera" data-cam-id="{{ cam.id }}" data-cam-name="{{ cam.name }}" data-cam-url="{{ cam.url }}" data-cam-enabled="{{ cam.get('enabled', True)|lower }}">Edit</button>
+            <button class="btn-sm btn-remove-camera" data-cam-id="{{ cam.id }}" data-cam-name="{{ cam.name }}" title="Remove this camera">Remove</button>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+      {% endfor %}
+      {% if cameras|length < 2 and user and user.role == 'admin' %}
+      <!-- Edge case: fewer than 2 cameras exist (e.g. one was removed) --
+           still show the Add button by placing it as its own tile rather
+           than losing the feature entirely. -->
+      <button class="add-camera-fab add-camera-fab-standalone" id="add-camera-btn-fallback" title="Add camera" aria-label="Add camera">+ Add Camera</button>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Vehicle class breakdown</h2></div>
+      <div class="panel-body">
+        <div class="type-breakdown" id="group-breakdown" style="margin-bottom:14px;">
+          <div class="type-pill" data-group="two_wheeler"><span class="dot dot-bike"></span>Two Wheeler <b>0</b></div>
+          <div class="type-pill" data-group="three_wheeler"><span class="dot dot-auto"></span>Three Wheeler <b>0</b></div>
+          <div class="type-pill" data-group="four_wheeler"><span class="dot dot-car"></span>Four Wheeler <b>0</b></div>
+          <div class="type-pill" data-group="heavy_vehicle"><span class="dot dot-heavy"></span>Heavy Vehicle <b>0</b></div>
+        </div>
+        <div class="type-breakdown" id="type-breakdown">
+          <div class="type-pill" data-type="Car"><span class="dot dot-car"></span>Car <b>0</b></div>
+          <div class="type-pill" data-type="Bike"><span class="dot dot-bike"></span>Bike <b>0</b></div>
+          <div class="type-pill" data-type="Auto Rickshaw"><span class="dot dot-auto"></span>Auto Rickshaw <b>0</b></div>
+          <div class="type-pill" data-type="Van"><span class="dot dot-van"></span>Van <b>0</b></div>
+          <div class="type-pill" data-type="Truck"><span class="dot dot-truck"></span>Truck <b>0</b></div>
+          <div class="type-pill" data-type="Bus"><span class="dot dot-bus"></span>Bus <b>0</b></div>
+          <div class="type-pill" data-type="Heavy Vehicle"><span class="dot dot-heavy"></span>Heavy Vehicle <b>0</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Recent activity</h2></div>
+      <div id="activity-list">
+        <div class="empty-state">No activity yet — entries and exits will appear here.</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+{% if user and user.role == 'admin' %}
+<div class="modal-overlay" id="add-camera-overlay">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Add Camera</h3>
+      <button class="modal-close" id="add-camera-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-field">
+        <label for="add-camera-name">Camera Name</label>
+        <input type="text" id="add-camera-name" placeholder="e.g. Main Gate Camera" autocomplete="off">
+      </div>
+      <div class="form-field" style="margin-top:14px;">
+        <label for="add-camera-url">Camera IP URL</label>
+        <input type="text" id="add-camera-url" placeholder="rtsp://username:password@ip-address/..." autocomplete="off">
+      </div>
+      <div class="modal-error" id="add-camera-error"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-sm" id="add-camera-cancel">Cancel</button>
+      <button class="btn-success" id="add-camera-save">Save</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script type="application/json" id="page-data">
+  {"cameras": {{ cameras | map(attribute="id") | list | tojson }}, "isAdmin": {{ 'true' if user and user.role == 'admin' else 'false' }}}
+</script>
+<script>
+  var __pageData = JSON.parse(document.getElementById("page-data").textContent);
+  window.CAMERAS = __pageData.cameras;
+  window.ACTIVE_PAGE = "dashboard";
+  window.IS_ADMIN = __pageData.isAdmin;
+</script>
+<script src="/static/js/webrtc_view.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>

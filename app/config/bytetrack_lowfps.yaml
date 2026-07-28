@@ -1,0 +1,61 @@
+# ByteTrack tuned for LOW detection frame rates.
+#
+# The stock bytetrack.yaml assumes ~30 FPS, where a vehicle barely moves
+# between consecutive frames. This system runs detection at roughly 1-4 FPS on
+# CPU, so 300-800ms passes between frames and a moving vehicle's box can shift
+# further than its own width.
+#
+# With the default match_thresh of 0.8 that association fails, and ByteTrack
+# does the only thing it can: it issues a NEW track id. The live log showed
+# exactly that -- ids climbing 525, 574, 583, 592, 725, 726, 728, 735 for what
+# were only a handful of real vehicles. Three visible symptoms, one cause:
+#
+#   * boxes appear to jump rather than follow a vehicle, because the old track
+#     died and a fresh one was born somewhere nearby;
+#   * misparking alerts repeat endlessly, because the per-track alert backoff
+#     is keyed on track id and every new id looks like a brand-new incident;
+#   * in/out counts drift, since each re-identification counts as another
+#     vehicle.
+#
+# Lowering match_thresh lets association survive the larger motion. The risk of
+# a looser threshold is ID SWAPS between vehicles that pass close together;
+# fuse_score stays on to offset that by weighing detection confidence, not
+# geometry alone.
+tracker_type: bytetrack
+
+# Keep the detection-quality thresholds as they were -- the problem was
+# association across time, not which detections were admitted.
+track_high_thresh: 0.25
+track_low_thresh: 0.1
+
+# MUST NOT sit above the detector's confidence threshold.
+#
+# Raising this to 0.35 while the dense camera detects from 0.20 created a dead
+# band: a vehicle scoring 0.20-0.35 was DETECTED and drawn, but never got a
+# track id -- and the counter skips any detection without one
+# (vehicle_tracker.update: "if det.track_id is None: continue"). An auto
+# rickshaw drove through the gate, appeared on screen, and the in/out count
+# stayed at zero.
+#
+# 0.20 matches DENSE_CONFIDENCE so everything the detector reports can be
+# tracked and counted.
+new_track_thresh: 0.20
+
+# How long a LOST track is kept alive waiting to be re-matched.
+#
+# 90 was too generous. ByteTrack counts this in FRAMES, and at the 1-4 FPS this
+# machine actually achieves that is 25-90 SECONDS -- so a vehicle that had
+# already driven out of shot kept a live track, and its box stayed on screen
+# long after the vehicle had gone. Those are the ghost boxes.
+#
+# 20 frames is roughly 5-15s here: still long enough to survive a bus passing
+# in front of a parked vehicle, short enough that a departed vehicle's box
+# disappears promptly.
+track_buffer: 20
+
+# The key change: 0.8 demanded near-total overlap between a track's predicted
+# box and the new detection. At this frame rate that is unachievable for
+# anything moving, so tracks were abandoned every few frames.
+match_thresh: 0.5
+
+fuse_score: True

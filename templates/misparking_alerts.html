@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Misparking Alerts — NISSI SMART PARKING</title>
+<link rel="stylesheet" href="/static/css/app.css">
+<style>
+  .badge-door-open {
+    background: #fef3c7; color: #92400e;
+    border: 1px solid #fcd34d;
+    padding: 2px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .badge-wrong-parking {
+    background: #fee2e2; color: #991b1b;
+    border: 1px solid #fca5a5;
+    padding: 2px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .badge-bike-fallen {
+    background: #ede9fe; color: #5b21b6;
+    border: 1px solid #c4b5fd;
+    padding: 2px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .btn-view-cam {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: linear-gradient(135deg, #0284c7, #0369a1);
+    color: #fff; border: none; border-radius: 6px;
+    padding: 4px 12px; font-size: 12px; font-weight: 600;
+    cursor: pointer; text-decoration: none; white-space: nowrap;
+    transition: opacity 0.15s;
+  }
+  .btn-view-cam:hover { opacity: 0.85; }
+  .door-open-row td { background: #fffbeb !important; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  {% include "_sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header" style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h1>Misparking Alerts</h1>
+        <div class="sub">Vehicles with open doors, parked outside slots, or fallen bikes</div>
+      </div>
+      {% if user and user.role == 'admin' %}
+      <button id="toggle-notification-btn" style="background-color: #dc2626; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: background-color 0.2s;">
+        Stop Sending Notification
+      </button>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      {% if alerts %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Alert Type</th>
+            <th>Camera</th>
+            <th>Vehicle Type</th>
+            <th>Slot</th>
+            <th>Snapshot</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in alerts %}
+          <tr class="{% if alert.misparking_type == 'door_open' %}door-open-row{% endif %}"
+              data-caption="{{ alert.misparking_type|replace('_',' ')|title }} — {{ alert.vehicle_type or 'Unknown' }}{% if alert.slot_id %} at slot {{ alert.slot_id }}{% endif %} on {{ alert.cam_id }}">
+            <td style="white-space:nowrap;">
+              <span class="timestamp-display" data-ts="{{ alert.timestamp | default(0) }}"></span>
+            </td>
+            <td>
+              {% if alert.misparking_type == 'door_open' %}
+                <span class="badge-door-open">🚗 Door Open</span>
+              {% elif alert.misparking_type == 'bike_fallen' %}
+                <span class="badge-bike-fallen">🏍 Bike Fallen</span>
+              {% else %}
+                <span class="badge-wrong-parking">⚠️ {{ alert.misparking_type|replace('_', ' ')|title }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <strong>{{ alert.cam_id }}</strong>
+            </td>
+            <td>{{ alert.vehicle_type or 'Unknown' }}</td>
+            <td style="white-space:nowrap;">
+              {% if alert.slot_id %}
+                <strong>{{ alert.slot_id }}</strong>
+              {% elif alert.misparking_type == 'wrong_parking' %}
+                <span style="color:#9aa1ab; font-size:11px;">Outside slots</span>
+              {% else %}
+                <span style="color:#9aa1ab; font-size:11px;">—</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if alert.snapshot_filename %}
+                <a href="#" class="btn-sm view-snap-btn" data-snap="{{ alert.snapshot_filename }}">📷 Snapshot</a>
+              {% else %}
+                <span style="color:#9aa1ab; font-size:11px;">N/A</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="/camera/{{ alert.cam_id }}" class="btn-view-cam">
+                <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.069A1 1 0 0121 8.82v6.36a1 1 0 01-1.447.894L15 14M3 8a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z" /></svg>
+                View Camera
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">No misparking incidents logged recently.</div>
+      {% endif %}
+    </div>
+  </main>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".timestamp-display").forEach(el => {
+        const ts = parseFloat(el.dataset.ts);
+        if (!isNaN(ts) && ts > 0) {
+            el.textContent = new Date(ts * 1000).toLocaleString();
+        }
+    });
+
+    const notifBtn = document.getElementById("toggle-notification-btn");
+    if (notifBtn) {
+        let isRed = true;
+        notifBtn.addEventListener("click", () => {
+            isRed = !isRed;
+            if (isRed) {
+                notifBtn.style.backgroundColor = "#dc2626"; // Red
+            } else {
+                notifBtn.style.backgroundColor = "#16a34a"; // Green
+            }
+        });
+    }
+});
+</script>
+<script src="/static/js/snapshot_viewer.js"></script>
+</body>
+</html>

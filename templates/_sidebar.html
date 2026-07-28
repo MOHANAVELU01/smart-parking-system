@@ -1,0 +1,82 @@
+<!-- Sidebar (included in all authenticated pages) -->
+<div class="sidebar">
+  <div class="sidebar-brand">
+    <div class="name">NISSI SMART PARKING</div>
+    <div class="sub">AI Management Console</div>
+  </div>
+
+  <div class="sidebar-nav">
+    <div class="nav-section-label">Monitoring</div>
+    <a href="{{ url_for('dashboard') }}" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}">
+      Dashboard
+    </a>
+    
+    <!-- Submenu for cameras -->
+    {% for cam in cameras %}
+    <a href="{{ url_for('camera_page', cam_id=cam['id']) }}" 
+       class="nav-item nav-item-sub {% if active_page == 'camera' and active_cam_id == cam['id'] %}active{% endif %}">
+      <div id="sidebar-dot-{{ cam['id'] }}" class="dot {% if not cam.get('enabled', True) %}disconnected{% endif %}"></div>
+      {{ cam['name'] }}
+    </a>
+    {% endfor %}
+
+    <div class="nav-section-label">Alerts & Logs</div>
+    <a href="{{ url_for('view_alerts') }}" class="nav-item {% if active_page == 'alerts' %}active{% endif %}">
+      View Alerts
+      {% if alert_counts.get('_total', 0) > 0 %}
+        <span class="nav-badge">{{ alert_counts['_total'] }}</span>
+      {% endif %}
+    </a>
+    <a href="{{ url_for('misparking_alerts') }}" class="nav-item nav-item-sub {% if active_page == 'misparking' %}active{% endif %}">
+      Misparking
+      {% if alert_counts.get('irregular_parking', 0) > 0 %}
+        <span class="nav-badge">{{ alert_counts['irregular_parking'] }}</span>
+      {% endif %}
+    </a>
+    <a href="{{ url_for('blacklist_alerts') }}" class="nav-item nav-item-sub {% if active_page == 'blacklist_alerts' %}active{% endif %}">
+      Blacklist Alerts
+      {% if alert_counts.get('blacklist', 0) > 0 %}
+        <span class="nav-badge">{{ alert_counts['blacklist'] }}</span>
+      {% endif %}
+    </a>
+
+    <div class="nav-section-label">Blacklist Management</div>
+    {% if user.role == 'user' %}
+    <a href="{{ url_for('blacklist_request') }}" class="nav-item {% if active_page == 'blacklist_request' %}active{% endif %}">
+      Request Blacklist
+    </a>
+    {% endif %}
+    {% if user.role == 'admin' %}
+    <a href="{{ url_for('blacklist_add') }}" class="nav-item {% if active_page == 'blacklist_add' %}active{% endif %}">
+      Add Blacklist
+    </a>
+    <a href="{{ url_for('blacklist') }}" class="nav-item nav-item-sub {% if active_page == 'blacklist' %}active{% endif %}">
+      Manage Blacklist
+    </a>
+
+    <div class="nav-section-label">Settings</div>
+    <a href="{{ url_for('privacy_settings') }}" class="nav-item {% if active_page == 'privacy' %}active{% endif %}">
+      🔒 Privacy
+    </a>
+    {% endif %}
+
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="who">
+        <b>{{ user.display_name }}</b>
+        <span class="role">{{ user.role | title }}</span>
+      </div>
+      <form action="{{ url_for('logout') }}" method="POST" style="margin:0;">
+        <button type="submit" class="btn-logout" title="Sign out">Log out</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Loaded for EVERY signed-in role, not admins only: a blacklisted-vehicle
+     centre-screen alert must reach the user dashboard too. The script degrades
+     gracefully when the bell elements are absent (see its header comment), and
+     the admin-only request controls simply never appear for a user. -->
+<script src="/static/js/notifications.js"></script>
